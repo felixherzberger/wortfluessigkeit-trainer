@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 *.log
 .vscode/
+
+# Large raw archive — extracted words.txt + meta.txt are committed instead.
+# Re-download from https://downloads.wortschatz-leipzig.de/corpora/deu_news_2023_100K.tar.gz
+tools/raw/*.tar.gz
