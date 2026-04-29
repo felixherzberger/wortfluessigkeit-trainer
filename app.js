@@ -168,7 +168,116 @@ function startSoftTimer() {
 }
 function stopSoftTimer() { if (softTimerHandle) cancelAnimationFrame(softTimerHandle); softTimerHandle = null; }
 
-function renderSim(root) { mount(root, h('p', null, 'sim (stub)')); }
+let simState = null;
+
+function renderSim(root) {
+  if (!simState || simState.finished) startNewSim(root);
+  drawSim();
+}
+
+function startNewSim(root) {
+  const pool = [...words];
+  const items = [];
+  while (items.length < 15 && pool.length) {
+    items.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  simState = {
+    items, root,
+    answers: Array(items.length).fill(null),
+    cursor: 0,
+    startTs: performance.now(),
+    durationMs: 20 * 60 * 1000,
+    finished: false,
+    intervalHandle: setInterval(simTick, 250)
+  };
+}
+
+function simTick() {
+  if (!simState || simState.finished) return;
+  const elapsed = performance.now() - simState.startTs;
+  if (elapsed >= simState.durationMs) finishSim();
+  else drawSim();
+}
+
+function drawSim() {
+  if (simState.finished) return drawSimReport();
+  const elapsed = performance.now() - simState.startTs;
+  const remaining = Math.max(0, simState.durationMs - elapsed);
+  const m = Math.floor(remaining / 60000), s = Math.floor((remaining % 60000) / 1000);
+  const item = simState.items[simState.cursor];
+  const choices = [...shuffle([item.first_letter, ...item.distractors]), '__NONE__'];
+  mount(simState.root,
+    h('a', { href: '#home', class: 'btn-secondary', style: 'display:inline-block;padding:.4em .8em', onclick: e => { if (!confirm('Simulation abbrechen?')) e.preventDefault(); else cleanupSim(); } }, '← Abbrechen'),
+    h('div', { class: 'sim-time' }, `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`),
+    h('div', { class: 'sim-meta' }, `Aufgabe ${simState.cursor + 1} / ${simState.items.length}`),
+    h('div', { class: 'tiles' }, [...item.scrambled].map(ch => h('div', { class: 'tile' }, ch))),
+    h('div', { class: 'answer-buttons' },
+      choices.map((c, i) => h('button', { onclick: () => answerSim(c) },
+        c === '__NONE__' ? 'E (Keine)' : `${String.fromCharCode(65 + i)} ${c}`))
+    ),
+    h('div', { class: 'row', style: 'margin-top:var(--space)' },
+      h('button', { disabled: simState.cursor === 0, onclick: () => { simState.cursor--; drawSim(); } }, '← Zurück'),
+      h('button', { onclick: advanceSim }, 'Skip →')
+    )
+  );
+}
+
+function answerSim(choice) {
+  simState.answers[simState.cursor] = choice;
+  advanceSim();
+}
+
+function advanceSim() {
+  if (simState.cursor < simState.items.length - 1) { simState.cursor++; drawSim(); }
+  else finishSim();
+}
+
+function cleanupSim() {
+  if (simState && simState.intervalHandle) clearInterval(simState.intervalHandle);
+  simState = null;
+}
+
+function finishSim() {
+  if (!simState || simState.finished) return;
+  simState.finished = true;
+  if (simState.intervalHandle) clearInterval(simState.intervalHandle);
+  const ts = Date.now();
+  simState.items.forEach((item, i) => {
+    const picked = simState.answers[i];
+    const correct = picked === item.first_letter;
+    state.history.push({ id: item.id, mode: 'sim', ts, correct, ms: 0, answered_first_letter: picked || null });
+  });
+  if (state.history.length > 5000) state.history = state.history.slice(-5000);
+  saveState();
+  drawSimReport();
+}
+
+function drawSimReport() {
+  const correct = simState.items.filter((it, i) => simState.answers[i] === it.first_letter).length;
+  const tagAcc = {};
+  simState.items.forEach((it, i) => {
+    const ok = simState.answers[i] === it.first_letter;
+    for (const t of it.tags) {
+      tagAcc[t] ??= { total: 0, correct: 0 };
+      tagAcc[t].total++; if (ok) tagAcc[t].correct++;
+    }
+  });
+  const sorted = Object.entries(tagAcc).sort((a, b) => a[1].correct/a[1].total - b[1].correct/b[1].total);
+  const missed = simState.items.filter((it, i) => simState.answers[i] !== it.first_letter);
+  mount(simState.root,
+    h('h2', null, 'Ergebnis'),
+    h('div', { style: 'font-size:2rem;text-align:center;margin:1em 0' }, `${correct} / ${simState.items.length}`),
+    h('h3', null, 'Pro Tag-Typ'),
+    ...sorted.map(([t, s]) => h('div', { class: 'stat-row' }, h('span', null, t), h('span', null, `${s.correct}/${s.total}`))),
+    h('h3', null, 'Verfehlt'),
+    ...missed.map(it => h('div', { class: 'stat-row' }, h('span', null, it.scrambled), h('span', null, `→ ${it.answer}`))),
+    h('div', { class: 'row', style: 'margin-top:var(--space)' },
+      h('a', { href: '#home', class: 'btn-secondary' }, 'Home'),
+      h('button', { onclick: () => { cleanupSim(); renderSim(document.getElementById('screen-sim')); } }, 'Neue Simulation')
+    )
+  );
+}
+
 function renderStats(root) { mount(root, h('p', null, 'stats (stub)')); }
 function renderTutorial(root) { mount(root, h('p', null, 'tutorial (stub)')); }
 
