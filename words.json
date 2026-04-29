@@ -1,0 +1,14 @@
+[
+{"id":"w0001","answer":"LEISTUNG","scrambled":"GULISTNE","length":8,"tags":["suffix:UNG","cluster:ST","diphthong:EI","length:8"],"first_letter":"L","distractors":["S","E","G"]},
+{"id":"w0002","answer":"BEDEUTUNG","scrambled":"NUDETBEGU","length":9,"tags":["prefix:BE","suffix:UNG","diphthong:EU","length:9"],"first_letter":"B","distractors":["D","N","T"]},
+{"id":"w0003","answer":"FREIHEIT","scrambled":"ITHFEREI","length":8,"tags":["suffix:HEIT","diphthong:EI","length:8"],"first_letter":"F","distractors":["H","T","R"]},
+{"id":"w0004","answer":"GESCHICHTE","scrambled":"HEGCISCHTE","length":10,"tags":["prefix:GE","cluster:SCH","cluster:CH","length:10"],"first_letter":"G","distractors":["S","C","H"]},
+{"id":"w0005","answer":"KAFFEE","scrambled":"FEEKAF","length":6,"tags":["double:FF","length:6"],"first_letter":"K","distractors":["F","A","E"]},
+{"id":"w0006","answer":"MASCHINE","scrambled":"NICHESMA","length":8,"tags":["cluster:SCH","length:8"],"first_letter":"M","distractors":["S","C","N"]},
+{"id":"w0007","answer":"PFLANZE","scrambled":"ZENPFLA","length":7,"tags":["cluster:PF","length:7"],"first_letter":"P","distractors":["L","Z","N"]},
+{"id":"w0008","answer":"REGIERUNG","scrambled":"GREENRUGI","length":9,"tags":["suffix:UNG","length:9"],"first_letter":"R","distractors":["G","E","N"]},
+{"id":"w0009","answer":"AUSGABE","scrambled":"BAGUSAE","length":7,"tags":["prefix:AUS","diphthong:AU","length:7"],"first_letter":"A","distractors":["G","B","S"]},
+{"id":"w0010","answer":"FORSCHUNG","scrambled":"HCNGRUFOS","length":9,"tags":["suffix:UNG","cluster:SCH","length:9"],"first_letter":"F","distractors":["S","R","C"]},
+{"id":"w0011","answer":"ANGEBOT","scrambled":"OBEGNAT","length":7,"tags":["prefix:AN","length:7"],"first_letter":"A","distractors":["G","B","T"]},
+{"id":"w0012","answer":"VERTRAG","scrambled":"GRAVRTE","length":7,"tags":["prefix:VER","length:7"],"first_letter":"V","distractors":["T","R","G"]}
+]

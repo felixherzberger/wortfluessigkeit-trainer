@@ -1,0 +1,12 @@
+{
+  "name": "wortfluessigkeit-trainer",
+  "version": "0.1.0",
+  "description": "MedAT Wortflüssigkeit drill PWA",
+  "type": "module",
+  "scripts": {
+    "build:words": "node tools/build-words.js",
+    "test": "node --test tests/",
+    "serve": "python3 -m http.server 8000"
+  },
+  "license": "MIT"
+}
