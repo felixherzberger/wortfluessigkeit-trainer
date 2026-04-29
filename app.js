@@ -1,4 +1,5 @@
 import { h, mount } from './dom.js';
+import { renderTutorialInto } from './tutorial.js';
 
 const STORE_KEY = 'wf-state';
 const DEFAULT_STATE = { version: 1, settings: { soft_timer: true, length_filter: 'any' }, history: [], tutorial_completed: false };
@@ -60,6 +61,6 @@ function renderHome(root) {
 function renderDrill(root) { mount(root, h('p', null, 'drill (stub)')); }
 function renderSim(root) { mount(root, h('p', null, 'sim (stub)')); }
 function renderStats(root) { mount(root, h('p', null, 'stats (stub)')); }
-function renderTutorial(root) { mount(root, h('p', null, 'tutorial (stub)')); }
+function renderTutorial(root) { renderTutorialInto(root, state, saveState); }
 
 bootstrap();
