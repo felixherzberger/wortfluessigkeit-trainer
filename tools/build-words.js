@@ -71,17 +71,29 @@ export function buildItem(answer, idx) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const rawPath = process.argv[2] || 'tools/raw/words.txt';
+  const cap = Number(process.env.MAX_ITEMS || 2500);
   const raw = fs.readFileSync(rawPath, 'utf8');
   // Accept either plain "one-word-per-line" OR Wortschatz Leipzig TSV "<idx>\t<word>\t<freq>"
-  const candidates = raw.split(/\r?\n/).map(line => {
+  const rows = raw.split(/\r?\n/).map(line => {
     const parts = line.split('\t');
-    return (parts.length >= 2 ? parts[1] : parts[0]).trim();
-  }).filter(Boolean);
+    const word = (parts.length >= 2 ? parts[1] : parts[0]).trim();
+    const freq = parts.length >= 3 ? Number(parts[2]) : 0;
+    return { word, freq };
+  }).filter(r => r.word);
+  // Sort by frequency descending so the cap keeps the highest-frequency (most common) nouns.
+  rows.sort((a, b) => b.freq - a.freq);
   // Only keep capitalized tokens (German noun heuristic) before uppercasing
-  const capOnly = candidates.filter(w => /^[A-ZÄÖÜ][a-zäöüß]+$/.test(w));
-  const upper = capOnly.map(w => w.toUpperCase());
-  const filtered = upper.filter(isValidMedAT);
-  const unique = [...new Set(filtered)];
+  const capOnly = rows.filter(r => /^[A-ZÄÖÜ][a-zäöüß]+$/.test(r.word));
+  const seen = new Set();
+  const unique = [];
+  for (const r of capOnly) {
+    const upper = r.word.toUpperCase();
+    if (seen.has(upper)) continue;
+    if (!isValidMedAT(upper)) continue;
+    seen.add(upper);
+    unique.push(upper);
+    if (unique.length >= cap) break;
+  }
   const items = unique.map(buildItem);
   fs.writeFileSync('words.json', JSON.stringify(items, null, 0) + '\n');
   console.log(`Wrote ${items.length} items to words.json`);
