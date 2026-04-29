@@ -278,7 +278,29 @@ function drawSimReport() {
   );
 }
 
-function renderStats(root) { mount(root, h('p', null, 'stats (stub)')); }
+function renderStats(root) {
+  if (!state.history.length) {
+    mount(root,
+      h('a', { href: '#home', class: 'btn-secondary' }, '← Home'),
+      h('p', null, 'Noch keine Daten — Drill oder Simulation starten.')
+    );
+    return;
+  }
+  const stats = computeStats(state.history, words);
+  const tagsSorted = Object.entries(stats.byTag)
+    .filter(([, s]) => s.total >= 3)
+    .sort((a, b) => a[1].correct/a[1].total - b[1].correct/b[1].total);
+  const overall = ((stats.totalCorrect / stats.total) * 100).toFixed(0);
+  mount(root,
+    h('a', { href: '#home', class: 'btn-secondary' }, '← Home'),
+    h('h2', null, 'Statistik'),
+    h('div', { class: 'stat-row' }, h('span', null, 'Gesamt'), h('span', null, `${stats.totalCorrect}/${stats.total} (${overall}%)`)),
+    h('h3', null, 'Schwächste Tag-Typen'),
+    ...tagsSorted.slice(0, 8).map(([t, s]) => h('div', { class: 'stat-row' }, h('span', null, t), h('span', null, `${s.correct}/${s.total}`))),
+    h('h3', null, 'Stärkste Tag-Typen'),
+    ...tagsSorted.slice(-5).reverse().map(([t, s]) => h('div', { class: 'stat-row' }, h('span', null, t), h('span', null, `${s.correct}/${s.total}`)))
+  );
+}
 function renderTutorial(root) { mount(root, h('p', null, 'tutorial (stub)')); }
 
 bootstrap();
