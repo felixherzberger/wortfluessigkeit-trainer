@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickItem, scoreAnswer, computeStats } from '../app-engine.js';
+import { pickItem, scoreAnswer, computeStats, pickDistractorsForItem } from '../app-engine.js';
 
 const SAMPLE = [
   { id:'a', answer:'LEISTUNG', length:8, tags:['suffix:UNG','length:8'], first_letter:'L', distractors:['S','E','G'], scrambled:'GULISTNE' },
@@ -34,6 +34,24 @@ test('scoreAnswer marks wrong', () => {
   assert.equal(r.correct, false);
   assert.equal(r.points, 0);
 });
+test('pickDistractorsForItem returns 3 unique non-correct letters from word', () => {
+  const item = SAMPLE[0]; // LEISTUNG, scrambled GULISTNE, first L
+  const d = pickDistractorsForItem(item);
+  assert.equal(d.length, 3);
+  assert.equal(new Set(d).size, 3);
+  assert.ok(!d.includes('L'));
+  for (const ch of d) assert.ok(item.scrambled.includes(ch), `${ch} should appear in ${item.scrambled}`);
+});
+
+test('pickDistractorsForItem falls back when word has too few unique letters', () => {
+  const item = { first_letter: 'A', scrambled: 'AAAB' };
+  const d = pickDistractorsForItem(item);
+  assert.equal(d.length, 3);
+  assert.equal(new Set(d).size, 3);
+  assert.ok(!d.includes('A'));
+  assert.ok(d.includes('B'));
+});
+
 test('computeStats aggregates per-tag', () => {
   const history = [
     { id:'a', correct:true, ms:5000 },

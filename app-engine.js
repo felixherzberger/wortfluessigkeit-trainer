@@ -43,3 +43,25 @@ export function shuffle(arr) {
   }
   return a;
 }
+
+const FALLBACK_LETTERS = ['S','D','A','K','B','W','M','P','F','H','G','V','L','T','R','N','E','I','O','U','Z','J'];
+
+// Pick 3 distractor letters that actually appear in the scrambled word, so wrong
+// options can't be eliminated just by checking which letters aren't there.
+export function pickDistractorsForItem(item) {
+  const correct = item.first_letter;
+  const seen = new Set([correct]);
+  const out = [];
+  const fromWord = shuffle([...new Set(item.scrambled)]);
+  for (const ch of fromWord) {
+    if (seen.has(ch)) continue;
+    seen.add(ch); out.push(ch);
+    if (out.length === 3) return shuffle(out);
+  }
+  for (const ch of FALLBACK_LETTERS) {
+    if (seen.has(ch)) continue;
+    seen.add(ch); out.push(ch);
+    if (out.length === 3) break;
+  }
+  return shuffle(out);
+}
