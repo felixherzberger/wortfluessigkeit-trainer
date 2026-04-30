@@ -69,137 +69,84 @@ function renderDrill(root) {
 
 function startDrillItem(root) {
   const item = pickItem(words, state.settings);
-  const tiles = [...item.scrambled].map((ch, i) => ({ ch, i, placed: false }));
-  const slots = Array(item.length).fill(null);
+  const tiles = [...item.scrambled].map((ch, i) => ({ ch, i, x: 0, y: 0, positioned: false }));
   const choices = [...shuffle([item.first_letter, ...pickDistractorsForItem(item)]), '__NONE__'];
-  drillState = { item, tiles, slots, startTs: performance.now(), choices, finished: false, root };
+  drillState = { item, tiles, startTs: performance.now(), choices, finished: false, root };
   drawDrill();
   startSoftTimer();
 }
 
-// Pointer-based drag for tiles and slots. Uses a floating clone so the source
-// stays in place until drop. touch-action:none on the element is required so
-// the browser doesn't hijack the gesture for scrolling.
-function makeInteractive(el, { onClick, onDrop }) {
-  const THRESH = 6;
+// Free-form word cloud: each tile has absolute x/y inside its container.
+// Drag updates the tile's coords directly — no slots, no drop targets.
+// setPointerCapture keeps move events flowing even when the finger leaves
+// the tile; touch-action:none on the cloud disables browser scroll-hijacking.
+const TILE_W = 56, TILE_H = 64;
+
+function makeCloudDraggable(el, tile, cloud) {
+  let pid = -1, startPx, startPy, startTx, startTy, dragging = false;
+
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
+    if (drillState && drillState.finished) return;
     e.preventDefault();
-    const pid = e.pointerId;
-    const startX = e.clientX, startY = e.clientY;
-    let dragging = false, clone = null;
-
-    function clearHover() {
-      document.querySelectorAll('.drop-hover').forEach(n => n.classList.remove('drop-hover'));
-    }
-    function targetUnder(x, y) {
-      if (clone) clone.style.display = 'none';
-      const node = document.elementFromPoint(x, y);
-      if (clone) clone.style.display = '';
-      return node && node.closest('[data-drop]');
-    }
-
-    function onMove(ev) {
-      if (ev.pointerId !== pid) return;
-      const dx = ev.clientX - startX, dy = ev.clientY - startY;
-      if (!dragging) {
-        if (Math.hypot(dx, dy) < THRESH || !onDrop) return;
-        dragging = true;
-        const rect = el.getBoundingClientRect();
-        clone = el.cloneNode(true);
-        clone.style.position = 'fixed';
-        clone.style.left = rect.left + 'px';
-        clone.style.top = rect.top + 'px';
-        clone.style.width = rect.width + 'px';
-        clone.style.height = rect.height + 'px';
-        clone.style.margin = '0';
-        clone.style.pointerEvents = 'none';
-        clone.style.zIndex = '999';
-        clone.classList.add('dragging');
-        document.body.appendChild(clone);
-        el.classList.add('source');
-      }
-      clone.style.transform = `translate(${dx}px, ${dy}px)`;
-      clearHover();
-      const drop = targetUnder(ev.clientX, ev.clientY);
-      if (drop && drop !== el) drop.classList.add('drop-hover');
-    }
-
-    function onEnd(ev) {
-      if (ev.pointerId !== pid) return;
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onEnd);
-      window.removeEventListener('pointercancel', onEnd);
-      if (dragging) {
-        const drop = ev.type === 'pointerup' ? targetUnder(ev.clientX, ev.clientY) : null;
-        clearHover();
-        if (clone) clone.remove();
-        el.classList.remove('source');
-        if (drop && drop !== el && onDrop) onDrop(drop);
-      } else if (ev.type === 'pointerup' && onClick) {
-        onClick();
-      }
-    }
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onEnd);
-    window.addEventListener('pointercancel', onEnd);
+    pid = e.pointerId;
+    startPx = e.clientX; startPy = e.clientY;
+    startTx = tile.x; startTy = tile.y;
+    dragging = false;
+    el.setPointerCapture(pid);
+    el.style.zIndex = '10';
   });
+
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pid) return;
+    const dx = e.clientX - startPx, dy = e.clientY - startPy;
+    if (!dragging) {
+      if (Math.hypot(dx, dy) < 4) return;
+      dragging = true;
+      el.classList.add('dragging');
+    }
+    const rect = cloud.getBoundingClientRect();
+    tile.x = clamp(startTx + dx, 0, rect.width - TILE_W);
+    tile.y = clamp(startTy + dy, 0, rect.height - TILE_H);
+    el.style.left = tile.x + 'px';
+    el.style.top = tile.y + 'px';
+  });
+
+  function end(e) {
+    if (e.pointerId !== pid) return;
+    pid = -1;
+    el.classList.remove('dragging');
+    el.style.zIndex = '';
+    dragging = false;
+  }
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
 }
 
-function handleDrillDrop(srcType, srcIdx, target) {
-  const ds = drillState;
-  if (!ds || ds.finished) return;
-  const dstType = target.dataset.drop;
-  const dstIdx = Number(target.dataset.idx);
-  if (srcType === 'tile' && dstType === 'slot') {
-    const prev = ds.slots[dstIdx];
-    if (prev !== null) ds.tiles[prev].placed = false;
-    ds.tiles[srcIdx].placed = true;
-    ds.slots[dstIdx] = srcIdx;
-  } else if (srcType === 'slot' && dstType === 'slot') {
-    [ds.slots[srcIdx], ds.slots[dstIdx]] = [ds.slots[dstIdx], ds.slots[srcIdx]];
-  } else if (srcType === 'slot' && dstType === 'tile') {
-    const tileIdx = ds.slots[srcIdx];
-    if (tileIdx !== null) ds.tiles[tileIdx].placed = false;
-    ds.slots[srcIdx] = null;
-  } else {
-    return;
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function layoutCloud(cloud, tiles) {
+  const rect = cloud.getBoundingClientRect();
+  const w = rect.width || 360;
+  const h = rect.height || 240;
+  const n = tiles.length;
+  // Spread across two slightly offset rows so letters don't sit in a perfect line.
+  const cols = n;
+  const per = Math.max(TILE_W + 4, (w - 8) / cols);
+  const totalW = per * cols;
+  const startX = Math.max(4, (w - totalW) / 2);
+  const baseY = Math.max(12, h * 0.18);
+  for (let i = 0; i < n; i++) {
+    if (tiles[i].positioned) continue;
+    tiles[i].x = Math.round(startX + i * per + (per - TILE_W) / 2);
+    tiles[i].y = Math.round(baseY + (i % 2 === 0 ? 0 : 18));
+    tiles[i].positioned = true;
   }
-  drawDrill();
-  startSoftTimer();
 }
 
 function drawDrill() {
   const ds = drillState;
-  const tilesEl = h('div', { class: 'tiles' },
-    ds.tiles.map(t => {
-      const el = h('div', {
-        class: 'tile' + (t.placed ? ' placed' : ''),
-        dataset: { drop: 'tile', idx: String(t.i) }
-      }, t.ch);
-      if (!t.placed) {
-        makeInteractive(el, {
-          onClick: () => onTileClick(t.i),
-          onDrop: target => handleDrillDrop('tile', t.i, target)
-        });
-      }
-      return el;
-    })
-  );
-  const slotsEl = h('div', { class: 'slots' },
-    ds.slots.map((s, i) => {
-      const el = h('div', {
-        class: 'slot' + (s !== null ? ' filled' : ''),
-        dataset: { drop: 'slot', idx: String(i) }
-      }, s !== null ? ds.tiles[s].ch : '');
-      makeInteractive(el, {
-        onClick: () => onSlotClick(i),
-        onDrop: s !== null ? target => handleDrillDrop('slot', i, target) : null
-      });
-      return el;
-    })
-  );
+  const cloud = h('div', { class: 'word-cloud' });
   const buttons = h('div', { class: 'answer-buttons' },
     ds.choices.map(c => h('button', {
       onclick: () => onAnswerClick(c)
@@ -208,29 +155,19 @@ function drawDrill() {
   const timer = h('div', { class: 'timer-bar' }, h('div'));
   mount(ds.root,
     h('a', { href: '#home', class: 'btn-secondary', style: 'display:inline-block;padding:.4em .8em;font-size:.9rem' }, '← Home'),
-    timer, tilesEl, slotsEl, buttons,
+    timer, cloud, buttons,
     h('div', { class: 'feedback', hidden: true })
   );
-}
-
-function onTileClick(i) {
-  const ds = drillState; if (ds.finished) return;
-  if (ds.tiles[i].placed) return;
-  const slotIdx = ds.slots.indexOf(null);
-  if (slotIdx === -1) return;
-  ds.tiles[i].placed = true;
-  ds.slots[slotIdx] = i;
-  drawDrill();
-  startSoftTimer();
-}
-
-function onSlotClick(slotIdx) {
-  const ds = drillState; if (ds.finished) return;
-  const tileIdx = ds.slots[slotIdx]; if (tileIdx === null) return;
-  ds.tiles[tileIdx].placed = false;
-  ds.slots[slotIdx] = null;
-  drawDrill();
-  startSoftTimer();
+  // Layout requires the cloud to be in the DOM so we can measure its width.
+  layoutCloud(cloud, ds.tiles);
+  for (const t of ds.tiles) {
+    const el = h('div', {
+      class: 'tile cloud-tile',
+      style: `left:${t.x}px;top:${t.y}px;width:${TILE_W}px;height:${TILE_H}px`
+    }, t.ch);
+    makeCloudDraggable(el, t, cloud);
+    cloud.appendChild(el);
+  }
 }
 
 function onAnswerClick(choice) {
