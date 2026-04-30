@@ -1,7 +1,7 @@
-const CACHE = 'wf-v1';
+const CACHE = 'wf-v2';
 const SHELL = [
   './', './index.html', './app.js', './app-engine.js', './tutorial.js', './dom.js',
-  './style.css', './manifest.json', './tutorial.md',
+  './style.css', './manifest.json', './tutorial.md', './words.json',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
 

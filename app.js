@@ -189,27 +189,34 @@ function startNewSim(root) {
     startTs: performance.now(),
     durationMs: 20 * 60 * 1000,
     finished: false,
-    intervalHandle: setInterval(simTick, 250)
+    timeEl: null,
+    intervalHandle: setInterval(simTick, 1000)
   };
 }
 
 function simTick() {
   if (!simState || simState.finished) return;
   const elapsed = performance.now() - simState.startTs;
-  if (elapsed >= simState.durationMs) finishSim();
-  else drawSim();
+  if (elapsed >= simState.durationMs) { finishSim(); return; }
+  if (simState.timeEl) simState.timeEl.textContent = formatSimTime(elapsed);
+}
+
+function formatSimTime(elapsed) {
+  const remaining = Math.max(0, simState.durationMs - elapsed);
+  const m = Math.floor(remaining / 60000), s = Math.floor((remaining % 60000) / 1000);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
 
 function drawSim() {
   if (simState.finished) return drawSimReport();
   const elapsed = performance.now() - simState.startTs;
-  const remaining = Math.max(0, simState.durationMs - elapsed);
-  const m = Math.floor(remaining / 60000), s = Math.floor((remaining % 60000) / 1000);
   const item = simState.items[simState.cursor];
   const choices = [...shuffle([item.first_letter, ...item.distractors]), '__NONE__'];
+  const timeEl = h('div', { class: 'sim-time' }, formatSimTime(elapsed));
+  simState.timeEl = timeEl;
   mount(simState.root,
     h('a', { href: '#home', class: 'btn-secondary', style: 'display:inline-block;padding:.4em .8em', onclick: e => { if (!confirm('Simulation abbrechen?')) e.preventDefault(); else cleanupSim(); } }, '← Abbrechen'),
-    h('div', { class: 'sim-time' }, `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`),
+    timeEl,
     h('div', { class: 'sim-meta' }, `Aufgabe ${simState.cursor + 1} / ${simState.items.length}`),
     h('div', { class: 'tiles' }, [...item.scrambled].map(ch => h('div', { class: 'tile' }, ch))),
     h('div', { class: 'answer-buttons' },
