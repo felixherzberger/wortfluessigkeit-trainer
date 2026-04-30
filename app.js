@@ -1,5 +1,6 @@
 import { h, mount } from './dom.js';
 import { pickItem, scoreAnswer, computeStats, shuffle } from './app-engine.js';
+import { renderTutorialInto } from './tutorial.js';
 
 const STORE_KEY = 'wf-state';
 const DEFAULT_STATE = { version: 1, settings: { soft_timer: true, length_filter: 'any' }, history: [], tutorial_completed: false };
@@ -301,6 +302,6 @@ function renderStats(root) {
     ...tagsSorted.slice(-5).reverse().map(([t, s]) => h('div', { class: 'stat-row' }, h('span', null, t), h('span', null, `${s.correct}/${s.total}`)))
   );
 }
-function renderTutorial(root) { mount(root, h('p', null, 'tutorial (stub)')); }
+function renderTutorial(root) { renderTutorialInto(root, state, saveState); }
 
 bootstrap();
