@@ -9,3 +9,8 @@ node_modules/
 #   2. https://github.com/gambolputty/german-nouns  → german_nouns/nouns.csv      (CC BY-SA 4.0)
 # See tools/source-words.md for full attribution.
 tools/raw/
+
+# Internal design / planning / review docs — kept locally, not published.
+SPEC.md
+PLAN.md
+OBSERVER-REPORT.md
