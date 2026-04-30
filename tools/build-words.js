@@ -70,19 +70,34 @@ export function buildItem(answer, idx) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const rawPath = process.argv[2] || 'tools/raw/words.txt';
+  const rawPath = process.argv[2] || 'tools/raw/deu_news_2023_100K-words.txt';
+  const lemmaPath = process.argv[3] || 'tools/raw/de_noun_lemmas.txt';
   const cap = Number(process.env.MAX_ITEMS || 2500);
+
+  // Allow-list: singular-nominative common-noun lemmas, normalised to MedAT form
+  // (uppercase, ß→SS, Ä/Ö/Ü→AE/OE/UE) so we can match the Leipzig token after the same normalisation.
+  const lemmaRaw = fs.readFileSync(lemmaPath, 'utf8');
+  const allow = new Set();
+  for (const line of lemmaRaw.split(/\r?\n/)) {
+    const w = line.trim();
+    if (!w) continue;
+    const norm = w
+      .toUpperCase()
+      .replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS');
+    allow.add(norm);
+  }
+
   const raw = fs.readFileSync(rawPath, 'utf8');
-  // Accept either plain "one-word-per-line" OR Wortschatz Leipzig TSV "<idx>\t<word>\t<freq>"
+  // Wortschatz Leipzig TSV is "<idx>\t<word>\t<freq>"; also accept plain one-word-per-line.
   const rows = raw.split(/\r?\n/).map(line => {
     const parts = line.split('\t');
     const word = (parts.length >= 2 ? parts[1] : parts[0]).trim();
     const freq = parts.length >= 3 ? Number(parts[2]) : 0;
     return { word, freq };
   }).filter(r => r.word);
-  // Sort by frequency descending so the cap keeps the highest-frequency (most common) nouns.
   rows.sort((a, b) => b.freq - a.freq);
-  // Only keep capitalized tokens (German noun heuristic) before uppercasing
+
+  // German nouns are capitalised in source text; that's a necessary (not sufficient) prefilter.
   const capOnly = rows.filter(r => /^[A-ZÄÖÜ][a-zäöüß]+$/.test(r.word));
   const seen = new Set();
   const unique = [];
@@ -90,11 +105,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const upper = r.word.toUpperCase();
     if (seen.has(upper)) continue;
     if (!isValidMedAT(upper)) continue;
+    if (!allow.has(upper)) continue;
     seen.add(upper);
     unique.push(upper);
     if (unique.length >= cap) break;
   }
   const items = unique.map(buildItem);
   fs.writeFileSync('words.json', JSON.stringify(items, null, 0) + '\n');
-  console.log(`Wrote ${items.length} items to words.json`);
+  console.log(`Wrote ${items.length} items to words.json (lemma allow-list: ${allow.size})`);
 }

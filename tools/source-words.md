@@ -1,35 +1,50 @@
 # Word source attribution
 
-## Selected source(s)
-- Source: Leipzig Corpora Collection — German news corpus 2023, 100K-sentence sample (`deu_news_2023_100K`)
-- URL: https://wortschatz.uni-leipzig.de/de/download/German
-- Direct download: https://downloads.wortschatz-leipzig.de/corpora/deu_news_2023_100K.tar.gz
-- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
-  - Citation: D. Goldhahn, T. Eckart, U. Quasthoff: *Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages.* In: Proceedings of the 8th International Language Resources and Evaluation (LREC'12), 2012.
-  - Attribution required when redistributing derived data; satisfied by this file + README.
-- Date: 2026-04-29
-- Raw file(s):
-  - `tools/raw/deu_news_2023_100K.tar.gz` (full archive, 23 MB)
-  - `tools/raw/deu_news_2023_100K-words.txt` (extracted word-frequency list, 175 812 word types)
-  - `tools/raw/deu_news_2023_100K-meta.txt` (corpus metadata: build date 2024-01-11, 100 000 sentences, 1 768 147 word tokens)
-- File format (words.txt): `<index>\t<word>\t<frequency>` UTF-8, TSV.
-- Items after filtering: see `words.json` (target ≥ 800).
+`words.json` is built from two third-party data sources at build time. **Neither is committed to this repo** (see `.gitignore` — `tools/raw/` is excluded). Re-download them locally before running `npm run build:words`.
+
+## 1. Frequency corpus (provides the word stream + frequency ranking)
+
+- **Source:** Leipzig Corpora Collection — German news 2023, 100K-sentence sample (`deu_news_2023_100K`)
+- **License:** Creative Commons Attribution 4.0 International (CC BY 4.0)
+- **Download:** https://downloads.wortschatz-leipzig.de/corpora/deu_news_2023_100K.tar.gz
+- **Citation:** D. Goldhahn, T. Eckart, U. Quasthoff. *Building Large Monolingual Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages.* LREC'12 (2012).
+- **Place at:** `tools/raw/deu_news_2023_100K-words.txt` (extracted from the .tar.gz, format: `<idx>\t<word>\t<freq>`)
+
+## 2. Common-noun lemma allow-list (filters out proper names + plurals + inflections)
+
+- **Source:** `gambolputty/german-nouns` (Wiktionary-derived)
+- **License:** CC BY-SA 4.0 (used as a *filter* at build time only; no gambolputty data ships in this repo)
+- **Download:** https://github.com/gambolputty/german-nouns → `german_nouns/nouns.csv`
+- **Place at:** `tools/raw/de_noun_lemmas.txt`
+- **Pre-processing:** extract column 1 (`lemma`) for rows where column 2 (`pos`) contains `Substantiv` and does *not* contain `Toponym`, `Nachname`, or `Vorname`. The build script in this repo does the lemma extraction; if you have the CSV, run:
+
+  ```js
+  // one-shot in node, see git history of build-words.js for full snippet
+  // produces tools/raw/de_noun_lemmas.txt (~90k lemmas)
+  ```
 
 ## Searched but not used
-- **AnkiWeb shared decks** ("MedAT-Tanki 2024", "MedAT 2022", "MedAT Basiskenntnissteil 2020") — Wortflüssigkeit-spezifische Wortlisten dort nicht öffentlich zugreifbar ohne Anki-Account-Login + .apkg-Download. Lizenzlage je Deck unklar; Redistribution-Risiko zu hoch.
-- **github.com/schoenenberg/medat-wortfluessigkeit** — enthält `etc/words.csv` mit ~60 000 deutschen Worten (auch flektierte Adjektivformen wie "Aalglatte"). **Kein LICENSE-File**, gh-API meldet `license: null`. Daher nicht als Quelle übernommen, um Urheberrecht/Redistribution sauber zu halten. Repo dokumentiert hier zur Vollständigkeit der Recherche.
-- **MedAT-prep blogs** (medgurus.de, medat-vorbereitung.at, mission-medat.de, study-med.at, velumed.at) — Wortlisten meist hinter Paywall oder als PDF mit "All rights reserved". Nicht für freie Redistribution geeignet.
-- **Wiktionary substantive dump** — Datenmenge groß, aber Extraktion über Wiktextract komplex; Leipzig deckt Bedarf bereits.
 
-## Filtering rules
-1. Substantive only, Nominativ Singular (proxy: capitalized word, length-bounded, exclude adjective endings)
-2. Length 6–10 (inclusive)
-3. No Ä/Ö/Ü/ß
-4. No diminutives (-chen / -lein)
-5. No proper names (heuristic: filtered later via lowercase letter check + frequency threshold; some city names like AACHEN may slip through and are removed by manual review when noticed)
-6. No adjective endings (-lich / -ig / -isch / -bar / -sam / -haft)
+- **AnkiWeb shared decks** ("MedAT-Tanki", "MedAT 2022", "MedAT Basiskenntnissteil") — Wortflüssigkeit-specific word lists not publicly accessible without Anki account; per-deck license unclear; redistribution risk too high.
+- **github.com/schoenenberg/medat-wortfluessigkeit** — `etc/words.csv` exists but **no LICENSE file**; redistribution risk; not used.
+- **MedAT-prep blogs** (medgurus.de, medat-vorbereitung.at, mission-medat.de, study-med.at, velumed.at) — paywalled or "all rights reserved" PDFs.
+- **Wiktionary direct dump** — superseded by gambolputty extract above (same upstream).
+
+## Filtering rules (in `tools/build-words.js`)
+
+1. Token must be capitalised in source (German common-noun heuristic).
+2. Length 6–10 inclusive after uppercasing.
+3. No Ä / Ö / Ü / ß.
+4. No diminutive endings (-CHEN / -LEIN).
+5. No adjective endings (-LICH / -IG / -ISCH / -BAR / -SAM / -HAFT).
+6. **Token must appear in the common-noun-lemma allow-list** (excludes proper names, plurals, inflected forms).
+7. Sorted by Leipzig frequency descending; first 2500 unique items kept.
 
 ## Pipeline
-`tools/raw/deu_news_2023_100K-words.txt` → `tools/build-words.js` → `words.json`
 
-The build script reads a plain wordlist (one word per line, optionally TSV with `idx<TAB>word<TAB>freq`), uppercases, dedupes, applies the rules above, then emits scrambled+tagged items.
+```
+tools/raw/deu_news_2023_100K-words.txt   ┐
+tools/raw/de_noun_lemmas.txt             ┴─→  tools/build-words.js  →  words.json
+```
+
+The output `words.json` is a strict subset of the Leipzig corpus, attributed under CC BY 4.0. The gambolputty list acts as an allow-list filter only — no gambolputty content appears in the output.

@@ -3,6 +3,9 @@ node_modules/
 *.log
 .vscode/
 
-# Large raw archive — extracted words.txt + meta.txt are committed instead.
-# Re-download from https://downloads.wortschatz-leipzig.de/corpora/deu_news_2023_100K.tar.gz
-tools/raw/*.tar.gz
+# Raw build inputs are NOT committed — they are large, third-party, and only
+# needed when rebuilding words.json. Reproduce locally:
+#   1. https://downloads.wortschatz-leipzig.de/corpora/deu_news_2023_100K.tar.gz   (CC BY 4.0)
+#   2. https://github.com/gambolputty/german-nouns  → german_nouns/nouns.csv      (CC BY-SA 4.0)
+# See tools/source-words.md for full attribution.
+tools/raw/
